@@ -7,7 +7,7 @@ on:
   push:
     branches: ['**']
     tags: ['v*']
-    paths: ['electron/**', 'src/**', 'public/**', 'index.html', 'package.json', 'package-lock.json', 'vite.config.js', '.github/workflows/windows.yml']
+    paths: ['electron/**', 'src/**', 'scripts/**', 'index.html', 'package.json', 'package-lock.json', 'vite.config.js', '.github/workflows/windows.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,19 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Compilar instalador
+        env:
+          CSC_LINK: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.CSC_KEY_PASSWORD || '' }}
         run: npm run dist:win
+      - name: Instalar y probar en Windows
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release/CodiceVivo-Setup-*.exe | Select-Object -First 1
+          if (-not $installer) { throw 'No se encontró el instalador' }
+          $destination = Join-Path $env:RUNNER_TEMP 'CodiceVivoSmoke'
+          $process = Start-Process -FilePath $installer.FullName -ArgumentList '/S', "/D=$destination" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "El instalador terminó con código $($process.ExitCode)" }
+          node scripts/smoke-desktop.mjs (Join-Path $destination 'CodiceVivo.exe')
       - uses: actions/upload-artifact@v4
         with:
           name: CodiceVivo-Windows

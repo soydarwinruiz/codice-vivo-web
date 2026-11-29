@@ -1,6 +1,5 @@
 // Códice vivo — versión de escritorio (Windows). Proceso principal de Electron.
-// La interfaz es la misma app web (Preact); los datos se guardan con el SQLite que trae Electron (node:sqlite),
-// directamente en archivos de la carpeta de datos del usuario, sin WASM ni almacenamiento del navegador.
+// La interfaz usa Preact y los datos se guardan con node:sqlite en la carpeta de datos del usuario.
 const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, net, shell, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -15,7 +14,7 @@ const DATA = app.getPath('userData');
 const BIBLE = path.join(DATA, 'biblioteca.db');
 const USER = path.join(DATA, 'usuario.db');
 const WINDOW_STATE = path.join(DATA, 'ventana.json');
-const DEV_URL = process.env.CODICE_DEV_URL; // p. ej. http://localhost:5173/ con «npm run desktop:dev»
+const DEV_URL = process.env.CODICE_DEV_URL; // p. ej. http://localhost:5174/ con «npm run desktop:dev»
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
@@ -38,7 +37,7 @@ function open(name) {
 }
 function closeBible() { if (dbs.bible) { dbs.bible.close(); delete dbs.bible; } }
 
-// node:sqlite no acepta booleanos ni undefined: se convierten como lo hace sqlite-wasm.
+// node:sqlite no acepta booleanos ni undefined: se normalizan antes de ejecutar la sentencia.
 const bind = (params) => (params || []).map((p) => (p === undefined ? null : typeof p === 'boolean' ? (p ? 1 : 0) : p));
 const status = () => ({ hasLibrary: fs.existsSync(BIBLE), files: [BIBLE, USER].filter((f) => fs.existsSync(f)).map((f) => path.basename(f)) });
 
@@ -48,8 +47,11 @@ function run(d, sql, params) {
   return Number(d.prepare(sql).run(...p).changes);
 }
 
-/** Copia (y descomprime si es .gz) el archivo de la biblioteca a la carpeta de datos. */
+let importingLibrary = false;
+
+/** Prepara la nueva biblioteca en la misma carpeta para sustituirla con un solo renombrado. */
 async function importLibrary(file, onProgress) {
+  if (importingLibrary) throw new Error('Ya hay una importación de biblioteca en curso.');
   if (!file || !fs.existsSync(file)) throw new Error('No se encontró el archivo.');
   const gz = /\.(gz|bin)$/i.test(file);
   const size = fs.statSync(file).size;
@@ -65,18 +67,28 @@ async function importLibrary(file, onProgress) {
   const steps = [fs.createReadStream(file), counter];
   if (gz) steps.push(zlib.createGunzip());
   steps.push(fs.createWriteStream(tmp));
+  importingLibrary = true;
   try {
     await pipeline(...steps);
-    const check = new DatabaseSync(tmp, { readOnly: true });
-    let n = 0;
-    try { n = check.prepare('SELECT COUNT(*) n FROM versions').get().n; } catch { n = 0; } finally { check.close(); }
-    if (!n) throw new Error('El archivo no parece ser la biblioteca de Códice vivo.');
+    try {
+      const check = new DatabaseSync(tmp, { readOnly: true });
+      try {
+        if (!check.prepare('SELECT id, name, copyright FROM versions ORDER BY ord LIMIT 1').get()
+          || !check.prepare('SELECT id, usfm, name, abbr, testament, chapters FROM books LIMIT 1').get()) {
+          throw new Error('Biblioteca vacía');
+        }
+        check.prepare('SELECT abbr, book FROM book_abbr LIMIT 0');
+        check.prepare('SELECT version, book, chapter, verse, verse_end, para, text FROM verses LIMIT 0');
+      } finally {
+        check.close();
+      }
+    } catch (cause) {
+      throw new Error('El archivo no parece ser la biblioteca de Códice vivo.', { cause });
+    }
     closeBible();
-    fs.rmSync(BIBLE, { force: true });
     fs.renameSync(tmp, BIBLE);
-  } catch (e) {
-    fs.rmSync(tmp, { force: true });
-    throw e;
+  } finally {
+    try { fs.rmSync(tmp, { force: true }); } finally { importingLibrary = false; }
   }
   return status();
 }
@@ -96,7 +108,6 @@ const handlers = {
     const r = open(db).prepare(sql).run(...bind(params));
     return r.changes ? Number(r.lastInsertRowid) : -1;
   },
-  deleteLibrary: () => { closeBible(); fs.rmSync(BIBLE, { force: true }); return status(); },
 };
 
 ipcMain.handle('codice:db', async (e, id, op, args) => {

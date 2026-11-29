@@ -1,76 +1,35 @@
-# Códice vivo — web para iPhone (PWA) y escritorio para Windows
+# Códice vivo para Windows
 
-Biblia de estudio **100% local** que se instala en el iPhone desde Safari, sin App Store ni Mac.
-Este repositorio contiene **solo el código** (sin contenido con derechos de autor).
-La biblioteca (Biblias, notas de MacArthur, diccionario, oraciones…) se importa una vez desde un archivo privado
-y queda guardada dentro del propio dispositivo.
+Códice vivo es una Biblia de estudio de escritorio. Guarda la biblioteca y los datos personales en el equipo y funciona sin conexión después de importar la biblioteca.
 
-## Instalación en el iPhone (iOS 16.4 o superior)
-1. Abre la página de la app en **Safari**.
-2. Toca **Compartir** → **Añadir a pantalla de inicio**.
-3. Abre **Códice vivo desde el icono** (no desde Safari: guardan los datos por separado).
-4. Descarga `biblioteca/codice-vivo-biblioteca.db.gz` de tu repositorio privado `biblia-estudio` y guárdalo en **Archivos**.
-5. En la app, toca **Elegir archivo de la biblioteca** y selecciónalo.
+## Instalar en Windows x64
 
-Desde entonces funciona sin conexión.
+1. Descarga `CodiceVivo-Setup-*.exe` (instalador) o `CodiceVivo-Portable-*.exe` desde **Releases**. También puedes encontrarlos en el artefacto **CodiceVivo-Windows** de una ejecución exitosa del flujo **Windows** en GitHub Actions.
+2. Ejecuta el archivo descargado. Los ejecutables generados sin un certificado de firma pueden mostrar una advertencia de SmartScreen.
+3. En el primer inicio, pulsa **Elegir archivo de la biblioteca** e importa `codice-vivo-biblioteca.db.gz` o el archivo `.db` descomprimido. El repositorio contiene el código. La biblioteca se obtiene por separado del repositorio privado `biblia-estudio`, en la carpeta `biblioteca`.
 
 ## Funciones
-Hoy (versículo, pasaje, lección, oración y preguntas del día), lector con 12 versiones, vista paralela, lectura continua,
-selector libro → capítulo → versículo, búsqueda sin acentos, comparar versiones, resaltado de versículos y de palabras,
-notas, temas, etiquetas, marcadores, notas e introducciones de MacArthur, diccionario bíblico, índice temático, lecciones,
-editor de estudio (contexto, exégesis, hermenéutica, homilética), planes de lectura, progreso, logros, memorización,
-lectura en voz alta y temas claro/oscuro/sepia.
-El **respaldo JSON es compatible con la app de Android** en los dos sentidos.
 
-### Compatibilidad con Android 1.5
-- **Diario** (peticiones de oración con «respondida» y entradas de diario): se puede orar desde un versículo del lector (botón «Orar») o desde *Mis temas › Diario*.
-- **Memorizar con SM-2**: cuatro respuestas (otra vez, difícil, bien, fácil) y modo **escribir de memoria**, con el mismo algoritmo que Android para que un versículo avance igual en los dos teléfonos.
-- **Búsqueda**: frase exacta, en notas MacArthur y en tus notas, estudios y diario, con historial.
-- La base de datos personal se actualiza sola (añade las columnas nuevas sin perder nada) y la importación ignora los campos que no conozca, así que un respaldo de una versión más nueva no hace fallar la restauración.
-- Importante: los respaldos de Android 1.5 **no se pueden importar en la versión web anterior**; actualiza la web (se actualiza sola al abrirla con conexión) antes de restaurarlos.
+- Lector con hasta cuatro versiones en paralelo, lista de libros y capítulos, y panel de estudio sincronizado.
+- Búsqueda de pasajes, notas, estudios y entradas de diario, con historial y opción de frase exacta.
+- Notas, resaltados, temas, etiquetas, marcadores, diccionario y referencias cruzadas.
+- Editor de estudios, diario, planes de lectura, progreso y repaso espaciado SM-2.
+- Lectura en voz alta, temas claro, oscuro y sepia, y tamaño de letra ajustable.
 
-## Versión de escritorio para Windows
-Una app de escritorio al estilo de e-Sword / Logos, con la misma biblioteca y los mismos datos personales:
+Usa `Ctrl+G` para ir a una referencia, `Ctrl+F` para buscar, `←` y `→` para cambiar de capítulo y `F1` para consultar los atajos. El menú contextual de un versículo da acceso a las anotaciones y al resto de acciones.
 
-- **Varios paneles**: lista de libros y capítulos (con los capítulos leídos marcados) · Biblia · panel de estudio. Los paneles se pueden redimensionar u ocultar.
-- **Biblias en paralelo**: hasta 4 versiones en columnas, alineadas versículo por versículo.
-- **Panel de estudio sincronizado** con el versículo seleccionado: notas MacArthur, referencias cruzadas con su texto, comparar todas las versiones, diccionario, mis notas (editables ahí mismo) e introducción del libro.
-- **Clic derecho** en un versículo: resaltar, nota, palabras, tema, etiqueta, marcador, copiar (en cualquier versión), estudiar, memorizar, orar.
-- **Doble clic** en una palabra: la busca en el diccionario.
-- **Teclado**: `Ctrl+G` ir a referencia (Jn 3:16, Ro 8…), `Ctrl+F` buscar, `←/→` capítulo, `↑/↓` versículo, `Mayús+clic` rango, `Ctrl+C` copiar, `Alt+←/→` atrás/adelante, `F1` todos los atajos.
-- Menús de Windows (Archivo, Editar, Ir, Módulos, Ver, Ayuda), temas claro/oscuro/sepia y tamaño de letra.
-- Todo lo demás de la app (Hoy, Estudio, Mis temas, Diario, Progreso, Ajustes…) se abre en el panel central.
+**Archivo › Abrir carpeta de datos** abre la ubicación de `biblioteca.db` y `usuario.db`. **Archivo › Exportar respaldo** guarda los datos personales en un JSON compatible con Android. Conserva la biblioteca por separado. Al reemplazarla, la aplicación conserva la copia actual hasta que se importe correctamente el archivo nuevo.
 
-Los datos se guardan con SQLite nativo en `%APPDATA%\Códice vivo` (`biblioteca.db` y `usuario.db`); *Archivo › Abrir carpeta de datos* la abre.
-El **respaldo JSON** es el mismo que en iPhone y Android: *Archivo › Exportar/Importar respaldo*.
+## Desarrollo
 
-### Descargar e instalar
-1. En GitHub: pestaña **Actions** › flujo **Windows** › la ejecución más reciente › artefacto **CodiceVivo-Windows**
-   (o, si existe, la página **Releases**).
-2. Ejecuta `CodiceVivo-Setup-x.y.z.exe` (instalador) o `CodiceVivo-Portable-x.y.z.exe` (sin instalar).
-   El programa no está firmado digitalmente: si Windows SmartScreen avisa, pulsa *Más información › Ejecutar de todas formas*.
-3. Al abrirlo por primera vez, elige el archivo `codice-vivo-biblioteca.db.gz` (o `.db`) de tu repositorio privado.
+Requiere Node.js 22.12 o posterior y npm. La interfaz usa Preact y Vite, y Electron ejecuta SQLite nativo en el proceso principal.
 
-Para publicar una versión: sube una etiqueta, p. ej. `git tag v1.0.0 && git push origin v1.0.0`, y el flujo crea la Release con los dos `.exe`.
-
-### Desarrollo de la versión de escritorio
 ```bash
-npm install
-npm run desktop       # compila la interfaz y abre la app (Electron)
-npm run desktop:dev   # con recarga en caliente
-npm run dist:win      # genera los .exe en release/ (en Windows; en Linux/macOS requiere Wine)
+npm ci
+npm run desktop:dev      # Abre Electron con recarga en caliente
+npm run desktop:build-ui # Compila la interfaz en dist-desktop/
+npm run desktop         # Compila y abre la aplicación
+npm run dist:win        # En Windows, genera el instalador y el ejecutable portable en release/
 ```
-En el navegador, el diseño de escritorio también se usa automáticamente en pantallas anchas con ratón
-(se puede elegir en *Ajustes › Diseño*).
 
-## Desarrollo (web)
-```bash
-npm install
-npm run dev      # servidor local
-npm run build    # genera docs/ (publicado con GitHub Pages)
-```
-Tecnología: Preact + Vite, SQLite (WASM) sobre el almacenamiento privado del navegador (OPFS) en un Web Worker,
-service worker para funcionar sin conexión. En Windows: Electron con SQLite nativo (`node:sqlite`) en el proceso principal.
-
-## Publicar con GitHub Pages
-Settings → Pages → *Deploy from a branch* → rama `main`, carpeta `/docs`.
+El flujo **Windows** de GitHub Actions compila los ejecutables x64 y prueba la aplicación instalada con una biblioteca sintética. Al subir una etiqueta como `v1.0.2`, el flujo también crea una Release con los dos ejecutables. Para firmar las versiones etiquetadas, configura un certificado de firma de código compatible con electron-builder en el secreto `CSC_LINK` y su contraseña en `CSC_KEY_PASSWORD`.

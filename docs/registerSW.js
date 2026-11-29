@@ -1,1 +1,0 @@
-if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/codice-vivo-web/sw.js', { scope: '/codice-vivo-web/' })})}

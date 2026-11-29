@@ -1,4 +1,4 @@
-// Lectura en voz alta con la voz del dispositivo (Web Speech API, disponible en Safari para iPhone).
+// Lectura en voz alta con la voz del dispositivo (Web Speech API, de Chromium en Electron).
 import { useEffect, useState } from 'preact/hooks';
 let state = { key: null, index: -1 };
 const subs = new Set();

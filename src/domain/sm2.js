@@ -1,5 +1,5 @@
 // Repaso espaciado SM-2 con cuatro respuestas. Mismo algoritmo que Sm2.kt de la app Android 1.5,
-// para que un versículo avance igual en el teléfono Android y en el iPhone.
+// para que un versículo avance igual en Android y en Windows.
 export const SM2 = { AGAIN: 0, HARD: 1, GOOD: 2, EASY: 3 };
 const MIN_EASE = 1.3;
 const LEGACY = [0, 1, 2, 4, 7, 15, 30, 60];

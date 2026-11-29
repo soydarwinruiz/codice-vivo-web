@@ -1,8 +1,8 @@
-// Enrutador por hash: "#/ruta?param=valor". Funciona sin servidor (GitHub Pages).
+// Enrutador por hash: "#/ruta?param=valor". Se usa en la ventana de Electron.
 import { useEffect, useState } from 'preact/hooks';
 
 export function parse() {
-  const h = location.hash.replace(/^#/, '') || '/today';
+  const h = location.hash.replace(/^#/, '') || '/reader';
   const [path, qs] = h.split('?');
   return { path, params: Object.fromEntries(new URLSearchParams(qs || '')) };
 }

@@ -1,4 +1,4 @@
-// Diseño de escritorio (Windows y navegadores de pantalla ancha), al estilo de e-Sword / Logos:
+// Diseño de escritorio para Windows, al estilo de e-Sword / Logos:
 // barra de herramientas · lista de libros · Biblia en columnas paralelas · panel de estudio sincronizado.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import * as C from '../../data/content.js';
@@ -6,9 +6,9 @@ import * as U from '../../data/user.js';
 import { useSettings, updateSettings } from '../../data/settings.js';
 import { parseQuery, parseRefs } from '../../domain/refparser.js';
 import { toggle as speakToggle, useSpeaker } from '../../domain/speaker.js';
-import { call, desktop } from '../../db/client.js';
+import { desktop } from '../../db/client.js';
 import { useAsync, useUser, nav, toast, Dialog, Linked, Article, Loading, argb, HIGHLIGHTS, HIGHLIGHT_NAMES } from '../components.jsx';
-import { NoteDialog, TopicDialog, TagDialog, WordsDialog, splitWords } from '../screens/Reader.jsx';
+import { NoteDialog, TopicDialog, TagDialog, WordsDialog, splitWords } from '../screens/ReaderDialogs.jsx';
 import './desktop.css';
 
 // ---------------------------------------------------------------- Preferencias del diseño
@@ -18,14 +18,6 @@ let layout = { ...LDEFAULTS, ...JSON.parse(localStorage.getItem(LKEY) || '{}') }
 const lsubs = new Set();
 function setLayout(p) { layout = { ...layout, ...p }; localStorage.setItem(LKEY, JSON.stringify(layout)); lsubs.forEach((f) => f(layout)); }
 function useLayout() { const [l, set] = useState(layout); useEffect(() => { lsubs.add(set); return () => lsubs.delete(set); }, []); return l; }
-
-/** ¿Usar el diseño de escritorio? Siempre en Windows (Electron); en el navegador, si la pantalla es ancha y hay ratón. */
-export function wantsDesktop(s) {
-  if (desktop) return true;
-  if (s.layout === 'desktop') return true;
-  if (s.layout === 'mobile') return false;
-  return matchMedia('(min-width: 1100px) and (pointer: fine)').matches;
-}
 
 const MAX_COLS = 4;
 const key = (b, c, v) => b * 1000000 + c * 1000 + v;
@@ -58,8 +50,6 @@ export function DesktopShell({ route, children }) {
   const [dialog, setDialog] = useState(null);
   const refBox = useRef(null), searchBox = useRef(null);
 
-  // Primera vez en escritorio: abrir la Biblia en lugar de «Hoy».
-  useEffect(() => { if (!location.hash) nav('/reader', null, true); }, []);
   useEffect(() => { document.documentElement.classList.add('desktop-layout'); return () => document.documentElement.classList.remove('desktop-layout'); }, []);
   // Al llegar a un pasaje (enlace, búsqueda, «Ir a…») se selecciona el versículo indicado.
   useEffect(() => { if (isBible) setSel(+a.v ? { b, c, v: +a.v, ve: Math.max(+a.v, +(a.ve || a.v)) } : null); }, [isBible, a.t, b, c]);
@@ -84,22 +74,21 @@ export function DesktopShell({ route, children }) {
     else if (cmd === 'toggle:books') setLayout({ showBooks: !layout.showBooks });
     else if (cmd === 'toggle:panel') setLayout({ showPanel: !layout.showPanel });
     else if (cmd === 'help') setDialog('help');
-    else if (cmd === 'library:replace') setDialog('library');
+    else if (cmd === 'library:replace') nav('/setup');
     else if (cmd === 'backup:export') exportBackup();
     else if (cmd === 'backup:import') importBackup();
   }
   const cmdRef = useRef(command); cmdRef.current = command;
 
   // Menú de la ventana (Windows) y atajos de teclado.
-  useEffect(() => desktop?.onMenu((cmd) => cmdRef.current(cmd)), []);
+  useEffect(() => desktop.onMenu((cmd) => cmdRef.current(cmd)), []);
   useEffect(() => {
     const onKey = (e) => {
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
       // Ctrl+G / Ctrl+F también desde el teclado (son idempotentes, aunque el menú de Windows los reciba igual).
-      if (mod && !e.shiftKey && (k === 'g' || k === 'f' || (!desktop && (k === 'b' || k === 'j')))) {
-        e.preventDefault(); cmdRef.current({ g: 'goto', f: 'search', b: 'toggle:books', j: 'toggle:panel' }[k]); return;
+      if (mod && !e.shiftKey && (k === 'g' || k === 'f')) {
+        e.preventDefault(); cmdRef.current({ g: 'goto', f: 'search' }[k]); return;
       }
-      if (!desktop && e.key === 'F1') { e.preventDefault(); cmdRef.current('help'); return; }
       if (inInput(document.activeElement) || mod || e.altKey || document.querySelector('.scrim')) return;
       if (location.hash.startsWith('#/reader') || !location.hash) {
         if (e.key === 'ArrowLeft') { e.preventDefault(); cmdRef.current('prev'); }
@@ -113,11 +102,9 @@ export function DesktopShell({ route, children }) {
   async function exportBackup() {
     const json = await U.exportJson();
     const name = `codice-vivo-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
-    if (desktop) { const p = await desktop.saveText(name, json); if (p) toast('Respaldo guardado'); return; }
-    const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); el.download = name; el.click();
+    if (await desktop.saveText(name, json)) toast('Respaldo guardado');
   }
   async function importBackup() {
-    if (!desktop) { nav('/settings'); return; }
     const text = await desktop.openText(); if (text) setDialog({ restore: text });
   }
 
@@ -175,12 +162,9 @@ export function DesktopShell({ route, children }) {
       </footer>
 
       {dialog === 'help' && <HelpDialog onClose={() => setDialog(null)} />}
-      {dialog === 'library' && <Dialog title="¿Reemplazar la biblioteca?" onClose={() => setDialog(null)} actions={<><button class="btn text" onClick={() => setDialog(null)}>Cancelar</button>
-        <button class="btn text" onClick={async () => { await call('deleteLibrary'); nav('/setup', null, true); location.reload(); }}>Continuar</button></>}>
-        <p class="small">Se borrará la biblioteca actual y podrás elegir un archivo nuevo. Tus datos personales no se tocan.</p></Dialog>}
       {dialog?.restore && <Dialog title="¿Restaurar respaldo?" onClose={() => setDialog(null)} actions={<><button class="btn text" onClick={() => setDialog(null)}>Cancelar</button>
         <button class="btn text" onClick={async () => { const t = dialog.restore; setDialog(null); try { await U.importJson(t); toast('Respaldo restaurado'); } catch { toast('Archivo no válido'); } }}>Restaurar</button></>}>
-        <p class="small">Se reemplazarán todos tus datos personales actuales por los del archivo (compatible con Android y la versión web).</p></Dialog>}
+        <p class="small">Se reemplazarán todos tus datos personales actuales por los del archivo (compatible con Android).</p></Dialog>}
       {dialog?.verse && <VerseDialogs d={dialog} version={versions[0]} onClose={() => setDialog(null)} />}
     </div>
   );

@@ -1,7 +1,6 @@
 /* Diseño de escritorio (Windows / pantallas anchas) */
 html.desktop-layout, html.desktop-layout body { height: 100%; overflow: hidden; }
 html.desktop-layout { --sans: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; --serif: 'Cambria', 'Iowan Old Style', 'Palatino Linotype', 'Georgia', serif; }
-html.desktop-layout .toast { bottom: 44px; }
 body.dk-resizing { cursor: col-resize; user-select: none; }
 
 .dk { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }

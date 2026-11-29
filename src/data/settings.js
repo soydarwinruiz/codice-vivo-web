@@ -1,12 +1,11 @@
-// Ajustes guardados en el navegador (localStorage), con suscripción para refrescar la interfaz.
+// Ajustes guardados en el perfil local de Electron, con suscripción para refrescar la interfaz.
 import { useEffect, useState } from 'preact/hooks';
 
 const KEY = 'codice-vivo-ajustes';
 const DEFAULTS = {
-  version: 'RVR1960', parallelVersion: 'NBLA', parallel: false, continuous: false,
+  version: 'RVR1960',
   fontSize: 19, lineHeight: 1.55, theme: 'system', showHeadings: true, showVerseNumbers: true, showNoteMarkers: true,
   lastBook: 43, lastChapter: 1, speechRate: 1,
-  layout: 'auto', // 'auto' | 'desktop' | 'mobile' (diseño de escritorio en pantallas anchas)
 };
 let current = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
 const subs = new Set();

@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
-import { call, desktop } from '../db/client.js';
+import { call } from '../db/client.js';
 import { loadMeta, abbreviations } from '../data/content.js';
 import { initUser } from '../data/user.js';
-import { useSettings, getSettings } from '../data/settings.js';
+import { useSettings } from '../data/settings.js';
 import { initRefParser } from '../domain/refparser.js';
 import { useRoute, nav } from './router.js';
 import { PreviewHost, Toaster } from './components.jsx';
 import { Setup } from './screens/Setup.jsx';
 import { Today, Prayer } from './screens/Today.jsx';
-import { Reader } from './screens/Reader.jsx';
 import { Search, Compare } from './screens/Search.jsx';
 import { StudyHub, Intro, Commentary, ArticleScreen, LessonScreen, Lessons, IndexScreen, IndexTopic, Studies } from './screens/Study.jsx';
 import { StudyEditor } from './screens/StudyEditor.jsx';
@@ -17,9 +16,7 @@ import { Mine, TopicDetail, TagDetail, Memory } from './screens/Mine.jsx';
 import { ProgressScreen, PlanScreen, Quiz } from './screens/Progress.jsx';
 import { SettingsScreen } from './screens/Settings.jsx';
 import { Journal, JournalEdit } from './screens/Journal.jsx';
-import { DesktopShell, wantsDesktop } from './desktop/Desktop.jsx';
-
-const TABS = [['/today', '☀️', 'Hoy'], ['/reader', '📖', 'Biblia'], ['/study', '🎓', 'Estudio'], ['/mine', '🔖', 'Mis temas'], ['/progress', '📊', 'Progreso']];
+import { DesktopShell } from './desktop/Desktop.jsx';
 
 export function App() {
   const s = useSettings();
@@ -28,10 +25,6 @@ export function App() {
 
   async function boot() {
     try {
-      const missing = [];
-      if (!desktop && !navigator.storage?.getDirectory) missing.push('almacenamiento privado (OPFS)');
-      if (typeof DecompressionStream === 'undefined') missing.push('descompresión');
-      if (!desktop && missing.length) throw new Error(`Este navegador no tiene: ${missing.join(', ')}. Actualiza el iPhone a iOS 16.4 o superior.`);
       const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('La base de datos no respondió a tiempo.')), 20000));
       const st = await Promise.race([call('init'), timeout]);
       await initUser();
@@ -43,25 +36,33 @@ export function App() {
   }
   useEffect(() => { boot(); }, []);
 
-  const [wide, setWide] = useState(() => wantsDesktop(s));
-  useEffect(() => {
-    const m = matchMedia('(min-width: 1100px) and (pointer: fine)'); const f = () => setWide(wantsDesktop(getSettings()));
-    f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f);
-  }, [s.layout]);
   const dark = s.theme === 'dark' || (s.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  useEffect(() => { document.documentElement.className = s.theme === 'sepia' ? 'theme-sepia' : dark ? 'theme-dark' : ''; }, [s.theme, dark]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('theme-sepia', s.theme === 'sepia');
+    document.documentElement.classList.toggle('theme-dark', dark);
+  }, [s.theme, dark]);
 
   if (state.phase === 'loading') return <div class="setup"><h1 class="serif">Códice vivo</h1><p class="muted">Abriendo…</p></div>;
-  if (state.phase === 'error') return <div class="setup"><h1 class="serif">Códice vivo</h1><p>No se pudo abrir el almacenamiento local: {state.error}</p>{desktop ? <p class="muted small">Prueba a reiniciar la aplicación. Tus datos están en la carpeta de datos (menú Archivo › Abrir carpeta de datos).</p> : <p class="muted small">Requiere iOS 16.4 o superior (Safari). Si usas el modo privado de Safari, ábrela en modo normal.</p>}<p class="muted small" style="word-break:break-all">{navigator.userAgent}</p><button class="btn" onClick={() => location.reload()}>Reintentar</button></div>;
-  if (state.phase === 'setup' || route.path === '/setup') return <Setup onDone={() => { nav(wide ? '/reader' : '/today', null, true); boot(); }} />;
+  if (state.phase === 'error') return <div class="setup"><h1 class="serif">Códice vivo</h1><p>No se pudo abrir el almacenamiento local: {state.error}</p><p class="muted small">Prueba a reiniciar la aplicación. Tus datos están en la carpeta de datos (menú Archivo › Abrir carpeta de datos).</p><button class="btn" onClick={() => location.reload()}>Reintentar</button></div>;
+  if (state.phase === 'setup' || route.path === '/setup') {
+    const replacing = state.phase === 'ready';
+    return <Setup
+      replacing={replacing}
+      onCancel={() => nav('/reader', null, true)}
+      onDone={() => {
+        setState({ phase: 'loading' });
+        nav('/reader', null, true);
+        boot();
+      }}
+    />;
+  }
 
   const p = route.path, a = route.params;
-  const tab = TABS.find((t) => p === t[0]);
   let screen;
   switch (p) {
     case '/today': screen = <Today />; break;
     case '/prayer': screen = <Prayer offset={+(a.o || 0)} />; break;
-    case '/reader': screen = <Reader args={a} />; break;
+    case '/reader': break;
     case '/search': screen = <Search initial={a.q || ''} />; break;
     case '/compare': screen = <Compare b={+a.b} c={+a.c} v={+a.v} />; break;
     case '/study': screen = <StudyHub />; break;
@@ -88,18 +89,5 @@ export function App() {
     case '/journal-edit': screen = <JournalEdit id={+(a.id || 0)} kind={a.kind} b={+(a.b || 0)} c={+(a.c || 0)} v={+(a.v || 0)} />; break;
     default: screen = <Today />;
   }
-  if (wide) return <><DesktopShell route={route}>{p === '/reader' ? null : screen}</DesktopShell><PreviewHost /><Toaster /></>;
-  return (
-    <div class="app" key={p}>
-      <div class={`content ${tab || p === '/reader' ? '' : 'nobar'}`}>{screen}</div>
-      {(tab || p === '/reader') && (
-        <nav class="bottomnav">
-          {TABS.map(([path, ic, lbl]) => (
-            <button key={path} class={p === path ? 'on' : ''} onClick={() => nav(path)}><span class="ic">{ic}</span>{lbl}</button>
-          ))}
-        </nav>
-      )}
-      <PreviewHost /><Toaster />
-    </div>
-  );
+  return <><DesktopShell route={route}>{screen}</DesktopShell><PreviewHost /><Toaster /></>;
 }

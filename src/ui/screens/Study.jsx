@@ -5,7 +5,7 @@ import { useSettings } from '../../data/settings.js';
 import { toggle, useSpeaker } from '../../domain/speaker.js';
 import { parseQuery } from '../../domain/refparser.js';
 import { useAsync, useUser, nav, openRef, TopBar, Loading, Empty, Article, Linked, Tabs, toast } from '../components.jsx';
-import { Picker } from './Reader.jsx';
+import { Picker } from './ReaderDialogs.jsx';
 
 const Item = ({ ic, title, sub, onClick }) => <div class="item" onClick={onClick}><span style="font-size:1.3rem">{ic}</span><div class="grow"><div>{title}</div>{sub && <div class="sup">{sub}</div>}</div><span class="muted">›</span></div>;
 

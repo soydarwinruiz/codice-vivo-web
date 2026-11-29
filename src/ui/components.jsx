@@ -82,9 +82,6 @@ export function Article({ text, book = 0 }) {
   );
 }
 
-export function Sheet({ onClose, children }) {
-  return <div class="scrim" onClick={onClose}><div class="sheet" onClick={(e) => e.stopPropagation()}><div class="grab" />{children}</div></div>;
-}
 export function Dialog({ title, onClose, actions, children }) {
   return (
     <div class="scrim center" onClick={onClose}>
@@ -107,9 +104,7 @@ export const HIGHLIGHT_NAMES = ['Amarillo', 'Verde', 'Azul', 'Rosa', 'Naranja', 
 export const TOPIC_COLORS = [0xFF7A4A1E | 0, 0xFF2E7D32 | 0, 0xFF1565C0 | 0, 0xFFAD1457 | 0, 0xFFEF6C00 | 0, 0xFF6A1B9A | 0, 0xFF00838F | 0, 0xFF5D4037 | 0];
 
 export function share(text) {
-  // En el escritorio (Windows) «compartir» copia al portapapeles.
-  if (navigator.share && !window.codiceDesktop && matchMedia('(pointer: coarse)').matches) navigator.share({ text }).catch(() => {});
-  else navigator.clipboard?.writeText(text).then(() => toast('Copiado'));
+  navigator.clipboard?.writeText(text).then(() => toast('Copiado'));
 }
 
 /** Elemento de lista con una referencia y el texto del versículo. */
