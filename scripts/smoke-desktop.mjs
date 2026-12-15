@@ -113,10 +113,17 @@ try {
   }
 
   const dbCall = (op, params) => evaluate(`window.codiceDesktop.db(999, ${JSON.stringify(op)}, ${JSON.stringify(params)})`);
-  const waitForText = text => waitFor(
-    () => evaluate(`document.body?.innerText.includes(${JSON.stringify(text)})`),
-    `No apareció el texto «${text}»`,
-  );
+  const waitForText = async text => {
+    try {
+      return await waitFor(
+        () => evaluate(`document.body?.innerText.includes(${JSON.stringify(text)})`),
+        `No apareció el texto «${text}»`,
+      );
+    } catch (error) {
+      console.error('Texto visible al fallar:', await evaluate('document.body?.innerText').catch(() => '(no disponible)'));
+      throw error;
+    }
+  };
   const reload = () => evaluate('setTimeout(() => location.reload(), 0); true');
   const importLibrary = path => dbCall('importLibrary', { path });
   const currentVerse = async () => (await dbCall('query', { db: 'bible', sql: 'SELECT text FROM verses' }))[0].text;
@@ -130,8 +137,14 @@ try {
   await waitForText('Contexto del libro');
   await evaluate("Array.from(document.querySelectorAll('.dk-tabs button')).find(b=>b.textContent==='Concordancia').click(); true");
   await waitForText('Palabra o frase exacta');
-  await evaluate(`(() => { const input=document.querySelector('.dk-research input[type=search]'); input.value='sintético'; input.dispatchEvent(new Event('input',{bubbles:true})); input.form.requestSubmit(); return true; })()`);
-  await waitForText('1 versículos coincidentes');
+  const hits = await dbCall('query', { db: 'bible', sql: 'SELECT v.book, COUNT(*) n FROM verses_fts f JOIN verses v ON v.id=f.rowid WHERE verses_fts MATCH ? AND v.version=? GROUP BY v.book', params: ['"sintético"', 'RVR1960'] });
+  assert.deepEqual(hits, [{book:43,n:1}], 'La biblioteca sintética debe ofrecer una coincidencia FTS5');
+  // El evento input de Preact actualiza el estado de forma asíncrona.
+  // Esperar a que se habilite el botón antes de pulsarlo, como un usuario real.
+  await evaluate(`(() => { const input=document.querySelector('.dk-research input[type=search]'); input.focus(); input.value='sintético'; input.dispatchEvent(new Event('input',{bubbles:true})); return true; })()`);
+  await waitFor(() => evaluate("(() => { const button=document.querySelector('.dk-research button[type=submit]'); return !!button && !button.disabled; })()"), 'No se habilitó el botón Analizar');
+  await evaluate("document.querySelector('.dk-research button[type=submit]').click(); true");
+  await waitForText('1 versículo coincidente');
   await waitForText('Resultados · 1 de 1');
   await evaluate("Array.from(document.querySelectorAll('.dk-tabs button')).find(b=>b.textContent==='Comentario').click(); true");
 

@@ -61,13 +61,13 @@ export function ConcordanceTab({ q, setQ, version }) {
   const data=useAsync(()=>term.trim()?C.concordance(term,version,book):null,[term,version,book]);
   return <div class="dk-research">
     <div class="dk-ph"><b>Concordancia</b> · {version}</div>
-    <form onSubmit={e=>{e.preventDefault();setTerm(draft.trim());setBook(null);setQ(draft.trim());}}>
-      <label class="small">Palabra o frase exacta<input class="dk-in block" type="search" value={draft} onInput={e=>setDraft(e.target.value)} placeholder="Ej.: gracia, vida eterna"/></label>
+    <form onSubmit={e=>{e.preventDefault();const value=e.currentTarget.elements.namedItem('term').value.trim();if(!value)return;setDraft(value);setTerm(value);setBook(null);setQ(value);}}>
+      <label class="small">Palabra o frase exacta<input class="dk-in block" type="search" name="term" value={draft} onInput={e=>setDraft(e.target.value)} placeholder="Ej.: gracia, vida eterna"/></label>
       <button class="btn" type="submit" disabled={!draft.trim()}>Analizar</button>
     </form>
     <p class="muted small">Cuenta versículos coincidentes en la versión activa, no repeticiones individuales de la palabra. No es un análisis de lemas griegos o hebreos.</p>
     {!term.trim()?null:data===undefined?<Loading/>:data===null?<ErrorMessage/>:<>
-      <section><h4>{data.total} versículos coincidentes · {term}</h4>
+      <section><h4>{data.total} {data.total===1?'versículo coincidente':'versículos coincidentes'} · {term}</h4>
         <label class="small">Filtrar por libro<select class="dk-sel block" value={book??''} onChange={e=>setBook(e.target.value?+e.target.value:null)}>
           <option value="">Todos los libros</option>{data.groups.map(g=><option key={g.book} value={g.book}>{C.book(g.book)?.name||g.book} ({g.n})</option>)}
         </select></label>
