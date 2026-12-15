@@ -9,6 +9,7 @@ import { toggle as speakToggle, useSpeaker } from '../../domain/speaker.js';
 import { desktop } from '../../db/client.js';
 import { useAsync, useUser, nav, toast, Dialog, Linked, Article, Loading, argb, HIGHLIGHTS, HIGHLIGHT_NAMES } from '../components.jsx';
 import { NoteDialog, TopicDialog, TagDialog, WordsDialog, splitWords } from '../screens/ReaderDialogs.jsx';
+import { PassageGuide, ConcordanceTab, VersionComparison } from './StudyTools.jsx';
 import './desktop.css';
 
 // ---------------------------------------------------------------- Preferencias del diseño
@@ -33,7 +34,7 @@ const MODULES = [
   ['/reader', '📖', 'Biblia'], ['/today', '☀️', 'Hoy'], ['/study', '🎓', 'Estudio'], ['/dictionary', '📗', 'Diccionario'],
   ['/mine', '🔖', 'Mis temas'], ['/journal', '🙏', 'Diario'], ['/progress', '📊', 'Progreso'], ['/settings', '⚙️', 'Ajustes'],
 ];
-const TABS = [['comm', 'Comentario'], ['xref', 'Referencias'], ['cmp', 'Comparar'], ['dict', 'Diccionario'], ['mine', 'Mis notas'], ['intro', 'Libro']];
+const TABS = [['comm', 'Comentario'], ['xref', 'Referencias'], ['cmp', 'Comparar'], ['dict', 'Diccionario'], ['mine', 'Mis notas'], ['intro', 'Libro'], ['guide', 'Guía'], ['words', 'Concordancia']];
 
 export function DesktopShell({ route, children }) {
   const s = useSettings();
@@ -396,6 +397,7 @@ function VerseMenu({ m, b, c, close, copy, versions, open }) {
       <Item ic="📚" l="Notas MacArthur" on={act(() => setLayout({ tab: 'comm', showPanel: true }))} />
       <Item ic="🔗" l="Referencias cruzadas" on={act(() => setLayout({ tab: 'xref', showPanel: true }))} />
       <Item ic="⚖️" l="Comparar versiones" on={act(() => setLayout({ tab: 'cmp', showPanel: true }))} />
+      <Item ic="📖" l="Guía del pasaje" on={act(() => setLayout({ tab: 'guide', showPanel: true }))} />
       <div class="dk-msep" />
       <Item ic="🎓" l="Nuevo estudio del pasaje" on={act(() => nav('/study-edit', { id: 0, b, c, v: m.v, ce: c, ve: m.ve }))} />
       <Item ic="🧠" l="Memorizar" on={act(async () => { const n = await U.addMemory(b, c, m.v, m.ve); toast(n === -1 ? 'Ya está en tu lista de memorización' : 'Añadido a Memorizar'); })} />
@@ -424,7 +426,9 @@ function StudyPanel({ tab, b, c, sel, version, dictQ, setDictQ }) {
       <div class="dk-panel-in">
         {tab === 'comm' && <CommentaryTab b={b} c={c} v={v} />}
         {tab === 'xref' && <XrefTab b={b} c={c} v={v} version={version} />}
-        {tab === 'cmp' && <CompareTab b={b} c={c} v={v} />}
+        {tab === 'cmp' && <VersionComparison b={b} c={c} v={v} version={version} />}
+        {tab === 'guide' && <PassageGuide b={b} c={c} v={v} ve={here?.ve || v} version={version} />}
+        {tab === 'words' && <ConcordanceTab q={dictQ} setQ={setDictQ} version={version} />}
         {tab === 'dict' && <DictTab q={dictQ} setQ={setDictQ} />}
         {tab === 'mine' && <MineTab b={b} c={c} v={v} version={version} />}
         {tab === 'intro' && <IntroTab b={b} />}
@@ -473,21 +477,6 @@ function XrefTab({ b, c, v, version }) {
   );
 }
 
-function CompareTab({ b, c, v }) {
-  const rows = useAsync(() => (v ? C.compare(b, c, v) : null), [b, c, v]);
-  if (!v) return <><div class="dk-ph"><b>Comparar versiones</b></div><PickVerse /></>;
-  return (
-    <div>
-      <div class="dk-ph"><b>Comparar versiones</b> · {C.book(b).name} {c}:{v}</div>
-      {!rows ? <Loading /> : rows.map((r) => (
-        <div class="dk-cmp"><div class="row"><b>{r.version}</b><span class="muted small spacer">{r.name}</span>
-          <button class="tb sm" title="Copiar" onClick={() => { navigator.clipboard.writeText(`«${r.text}» — ${C.book(b).name} ${c}:${v} (${r.version})`); toast('Copiado'); }}>📋</button></div>
-          <div class="serif">{r.text}</div></div>
-      ))}
-    </div>
-  );
-}
-
 function DictTab({ q, setQ }) {
   const [id, setId] = useState(null);
   const list = useAsync(() => C.dictionarySearch(q, null), [q]);
@@ -496,6 +485,7 @@ function DictTab({ q, setQ }) {
   return (
     <div>
       <input class="dk-in block" type="search" value={q} onInput={(ev) => setQ(ev.target.value)} placeholder="Buscar en el diccionario: Abraham, gracia…" />
+      {q.trim() && <button class="btn text small" onClick={() => setLayout({ tab: 'words' })}>Analizar en concordancia</button>}
       {id ? (!e ? <Loading /> : <div>
         <button class="btn text small" onClick={() => setId(null)}>← Resultados</button>
         <h3 class="serif" style="margin:4px 0">{e.term}</h3><span class="chip">{e.category}</span>

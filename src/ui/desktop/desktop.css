@@ -110,3 +110,15 @@ body.dk-resizing { cursor: col-resize; user-select: none; }
 html.desktop-layout ::-webkit-scrollbar { width: 11px; height: 11px; }
 html.desktop-layout ::-webkit-scrollbar-thumb { background: var(--outline); border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
 html.desktop-layout ::-webkit-scrollbar-track { background: transparent; }
+
+/* Investigación bíblica */
+.dk-research section { margin: 14px 0; padding-top: 10px; border-top: 1px solid var(--surface3); }
+.dk-research h4 { margin: 0 0 8px; font-size: .92rem; color: var(--primary); }
+.dk-research .dk-related { border-bottom: 1px solid var(--surface3); padding: 2px 0; }
+.dk-research .dk-related .spacer { text-align: left; justify-content: flex-start; }
+.dk-dist { display: grid; grid-template-columns: minmax(75px, 1fr) minmax(35px, 1.2fr) 36px; gap: 6px; align-items: center; text-align: left; width: 100%; padding: 5px; border: 1px solid transparent; background: transparent; color: var(--text); cursor: pointer; border-radius: 5px; font: inherit; font-size: .8rem; }
+.dk-dist:hover, .dk-dist.on { background: var(--surface3); }
+.dk-dist b { text-align: right; font-variant-numeric: tabular-nums; }
+.dk-dist-track { height: 8px; border-radius: 8px; background: var(--surface3); overflow: hidden; }
+.dk-dist-track > span { display: block; height: 100%; background: var(--primary); }
+.dk-diff { background: var(--primary-c); color: var(--text); border-bottom: 2px solid var(--primary); border-radius: 2px; }

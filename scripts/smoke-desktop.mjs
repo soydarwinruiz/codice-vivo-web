@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import './study-tools-check.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,11 +27,15 @@ function makeLibrary(path, verse) {
       WITH RECURSIVE ids(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM ids WHERE i < 66)
       INSERT INTO books SELECT i, 'T' || i, 'Libro de prueba ' || i, 'L' || i, 'NT', 1 FROM ids;
       CREATE TABLE book_abbr (abbr, book);
-      CREATE TABLE verses (version, book, chapter, verse, verse_end, para, text);
+      CREATE TABLE verses (id INTEGER PRIMARY KEY, version, book, chapter, verse, verse_end, para, text);
       CREATE TABLE headings (version, book, chapter, before_verse, kind, text);
       CREATE TABLE study_notes (id, book, chapter, verse, chapter_end, verse_end, text);
+      CREATE TABLE study_intros (book, section, content, ord);
+      CREATE TABLE crossrefs (book, chapter, verse, refs);
+      CREATE VIRTUAL TABLE verses_fts USING fts5(text);
     `);
-    db.prepare("INSERT INTO verses VALUES ('RVR1960', 43, 1, 1, 1, 0, ?)").run(verse);
+    db.prepare("INSERT INTO verses(version,book,chapter,verse,verse_end,para,text) VALUES ('RVR1960', 43, 1, 1, 1, 0, ?)").run(verse);
+    db.prepare("INSERT INTO verses_fts(rowid,text) VALUES (1,?)").run(verse);
   } finally {
     db.close();
   }
@@ -120,6 +125,15 @@ try {
   assert.equal((await importLibrary(first)).hasLibrary, true);
   await reload();
   await waitForText('Pasaje sintético inicial');
+  await evaluate("Array.from(document.querySelectorAll('.dk-tabs button')).find(b=>b.textContent==='Guía').click(); true");
+  await waitForText('Crear estudio de este pasaje');
+  await waitForText('Contexto del libro');
+  await evaluate("Array.from(document.querySelectorAll('.dk-tabs button')).find(b=>b.textContent==='Concordancia').click(); true");
+  await waitForText('Palabra o frase exacta');
+  await evaluate(`(() => { const input=document.querySelector('.dk-research input[type=search]'); input.value='sintético'; input.dispatchEvent(new Event('input',{bubbles:true})); input.form.requestSubmit(); return true; })()`);
+  await waitForText('1 versículos coincidentes');
+  await waitForText('Resultados · 1 de 1');
+  await evaluate("Array.from(document.querySelectorAll('.dk-tabs button')).find(b=>b.textContent==='Comentario').click(); true");
 
   await evaluate("location.hash = '/setup'; true");
   await waitForText('Reemplazar biblioteca');
