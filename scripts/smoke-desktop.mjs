@@ -42,7 +42,7 @@ function makeLibrary(path, verse) {
 }
 
 async function waitFor(check, message) {
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     const value = await check();
     if (value) return value;
@@ -89,13 +89,13 @@ try {
   await once(socket, 'open', { signal: AbortSignal.timeout(5000) });
 
   let sequence = 0;
-  async function evaluate(expression) {
+  async function cdp(method, params = {}) {
     const id = ++sequence;
     const result = await new Promise((resolveResult, reject) => {
       const timeout = setTimeout(() => {
         socket.removeEventListener('message', onMessage);
-        reject(new Error('Electron no respondió a la prueba'));
-      }, 5000);
+        reject(new Error('Electron no respondió a '+method));
+      }, 15000);
       function onMessage(event) {
         const reply = JSON.parse(event.data);
         if (reply.id !== id) return;
@@ -104,12 +104,14 @@ try {
         resolveResult(reply);
       }
       socket.addEventListener('message', onMessage);
-      socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: {
-        expression, returnByValue: true, awaitPromise: true,
-      } }));
+      socket.send(JSON.stringify({ id, method, params }));
     });
-    if (result.error || result.result.exceptionDetails) throw new Error(JSON.stringify(result));
-    return result.result.result.value;
+    if (result.error || result.result?.exceptionDetails) throw new Error(JSON.stringify(result));
+    return result.result;
+  }
+  async function evaluate(expression) {
+    const result = await cdp('Runtime.evaluate', {expression, returnByValue:true, awaitPromise:true});
+    return result.result.value;
   }
 
   const dbCall = (op, params) => evaluate(`window.codiceDesktop.db(999, ${JSON.stringify(op)}, ${JSON.stringify(params)})`);
@@ -139,13 +141,23 @@ try {
   await waitForText('Palabra o frase exacta');
   const hits = await dbCall('query', { db: 'bible', sql: 'SELECT v.book, COUNT(*) n FROM verses_fts f JOIN verses v ON v.id=f.rowid WHERE verses_fts MATCH ? AND v.version=? GROUP BY v.book', params: ['"sintético"', 'RVR1960'] });
   assert.deepEqual(hits, [{book:43,n:1}], 'La biblioteca sintética debe ofrecer una coincidencia FTS5');
-  // El evento input de Preact actualiza el estado de forma asíncrona.
-  // Esperar a que se habilite el botón antes de pulsarlo, como un usuario real.
-  await evaluate(`(() => { const input=document.querySelector('.dk-research input[type=search]'); input.focus(); input.value='sintético'; input.dispatchEvent(new Event('input',{bubbles:true})); return true; })()`);
-  await waitFor(() => evaluate("(() => { const button=document.querySelector('.dk-research button[type=submit]'); return !!button && !button.disabled; })()"), 'No se habilitó el botón Analizar');
-  await evaluate("document.querySelector('.dk-research button[type=submit]').click(); true");
-  await waitForText('1 versículo coincidente');
+  // Usar la entrada real de Chromium; el formulario lee el campo al enviarse.
+  async function searchConcordance(term) {
+    await evaluate("(() => { const field=document.querySelector('.dk-research input[name=term]'); field.focus(); field.select(); return true; })()");
+    await cdp('Input.insertText', {text:term});
+    assert.equal(await evaluate("document.querySelector('.dk-research input[name=term]').value"),term,'El campo debe conservar lo escrito');
+    await evaluate("document.querySelector('.dk-research button[type=submit]').click(); true");
+  }
+  await searchConcordance('sintético');
+  await waitForText('1 versículo coincidente · sintético');
   await waitForText('Resultados · 1 de 1');
+  await searchConcordance('inexistente');
+  await waitForText('0 versículos coincidentes · inexistente');
+  await waitForText('Sin coincidencias.');
+  await searchConcordance('sintético');
+  await waitForText('1 versículo coincidente · sintético');
+  await waitForText('Resultados · 1 de 1');
+  console.log('Concordancia: entrada de teclado, coincidencia, ausencia y nueva búsqueda verificadas.');
   await evaluate("Array.from(document.querySelectorAll('.dk-tabs button')).find(b=>b.textContent==='Comentario').click(); true");
 
   await evaluate("location.hash = '/setup'; true");

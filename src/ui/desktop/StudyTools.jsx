@@ -54,16 +54,15 @@ export function PassageGuide({ b, c, v, ve, version }) {
 }
 
 export function ConcordanceTab({ q, setQ, version }) {
-  const [draft,setDraft]=useState(q||'');
-  const [term,setTerm]=useState(q||'');
+  const term=q||'';
   const [book,setBook]=useState(null);
-  useEffect(()=>{setDraft(q||'');setTerm(q||'');setBook(null);},[q]);
+  useEffect(()=>setBook(null),[q]);
   const data=useAsync(()=>term.trim()?C.concordance(term,version,book):null,[term,version,book]);
   return <div class="dk-research">
     <div class="dk-ph"><b>Concordancia</b> · {version}</div>
-    <form onSubmit={e=>{e.preventDefault();const value=e.currentTarget.elements.namedItem('term').value.trim();if(!value)return;setDraft(value);setTerm(value);setBook(null);setQ(value);}}>
-      <label class="small">Palabra o frase exacta<input class="dk-in block" type="search" name="term" value={draft} onInput={e=>setDraft(e.target.value)} placeholder="Ej.: gracia, vida eterna"/></label>
-      <button class="btn" type="submit" disabled={!draft.trim()}>Analizar</button>
+    <form onSubmit={e=>{e.preventDefault();const value=e.currentTarget.elements.namedItem('term').value.trim();setBook(null);setQ(value);}}>
+      <label class="small">Palabra o frase exacta<input key={term} class="dk-in block" type="search" name="term" defaultValue={term} required placeholder="Ej.: gracia, vida eterna"/></label>
+      <button class="btn" type="submit">Analizar</button>
     </form>
     <p class="muted small">Cuenta versículos coincidentes en la versión activa, no repeticiones individuales de la palabra. No es un análisis de lemas griegos o hebreos.</p>
     {!term.trim()?null:data===undefined?<Loading/>:data===null?<ErrorMessage/>:<>
