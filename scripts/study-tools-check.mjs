@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { wordMatch, wordDiff } from '../src/domain/study-tools.js';
+assert.equal(wordMatch('  gracia "de" Dios* '), '"gracia de Dios"');
+assert.equal(wordMatch('***'), '');
+assert.deepEqual(wordDiff('La fe es viva','La fe está viva.').filter(x=>x.changed).map(x=>x.text), ['está']);
+assert.ok(wordDiff('Fe, vida','FE vida.').every(x=>!x.changed));
+assert.equal(wordDiff('a a b','a b a').filter(x=>x.changed).length, 1);
+assert.equal(wordDiff('a','a b').map(x=>x.text).join(''), 'a b');
+assert.equal(wordDiff('Él vive','El vive').filter(x=>x.changed)[0].text,'El');
+console.log('Consulta literal y diferencias de traducción verificadas.');

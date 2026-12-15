@@ -1,5 +1,6 @@
 // Acceso a la biblioteca (Biblias, MacArthur, contenido diario). Equivale a ContentRepository de Android.
 import { q } from '../db/client.js';
+import { wordMatch } from '../domain/study-tools.js';
 
 export let books = [];
 export let versions = [];
@@ -67,6 +68,22 @@ export async function search(query, version, testament, limit = 300, exact = fal
   if (testament === 'NT') sql += ' AND v.book>=40';
   sql += ` ORDER BY v.book,v.chapter,v.verse LIMIT ${limit}`;
   return q(sql, ...args);
+}
+
+/** Concordancia literal: cuenta filas de versículos coincidentes, no ocurrencias de palabras. */
+export async function concordance(query, version, bookId = null) {
+  const match = wordMatch(query);
+  if (!match || !version) return { groups: [], hits: [], total: 0, shownTotal: 0 };
+  const from = ' FROM verses_fts f JOIN verses v ON v.id=f.rowid WHERE verses_fts MATCH ? AND v.version=?';
+  const groups = await q('SELECT v.book, COUNT(*) n' + from + ' GROUP BY v.book ORDER BY v.book', match, version);
+  const args = [match, version];
+  if (bookId !== null) args.push(bookId);
+  const hits = await q('SELECT v.book,v.chapter,v.verse,v.text' + from + (bookId !== null ? ' AND v.book=?' : '') + ' ORDER BY v.book,v.chapter,v.verse LIMIT 80', ...args);
+  const total = groups.reduce((sum, g) => sum + Number(g.n), 0);
+  return { groups, hits, total, shownTotal: bookId === null ? total : Number(groups.find(g => g.book === bookId)?.n || 0) };
+}
+export async function crossRefsRange(b, ch, first, last) {
+  return (await q('SELECT refs FROM crossrefs WHERE book=? AND chapter=? AND verse BETWEEN ? AND ? ORDER BY verse', b, ch, first, last)).map(r => r.refs);
 }
 
 // ---- Estudio MacArthur ----
