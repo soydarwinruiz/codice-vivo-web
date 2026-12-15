@@ -1,6 +1,6 @@
 # Genera el instalador de Windows (Códice vivo para escritorio).
 # · En cada cambio de la app: el .exe queda como «artefacto» descargable en la pestaña Actions.
-# · Al publicar una etiqueta vX.Y.Z: además crea una Release con el instalador y la versión portable.
+# · Al publicar una etiqueta vX.Y.Z o un commit de lanzamiento explícito en main, crea una Release después de las pruebas.
 name: Windows
 
 on:
@@ -25,8 +25,8 @@ jobs:
       - run: npm ci
       - name: Compilar instalador
         env:
-          CSC_LINK: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.CSC_LINK || '' }}
-          CSC_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.CSC_KEY_PASSWORD || '' }}
+          CSC_LINK: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Códice vivo '))) && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Códice vivo '))) && secrets.CSC_KEY_PASSWORD || '' }}
         run: npm run dist:win
       - name: Instalar y probar en Windows
         shell: pwsh
@@ -48,3 +48,18 @@ jobs:
         with:
           files: release/*.exe
           generate_release_notes: true
+      - name: Publicar Release desde main
+        if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Códice vivo ')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:RELEASE_MESSAGE -ne "Release Códice vivo $version") { throw "El mensaje no coincide con la versión de package.json" }
+          $tag = "v$version"
+          $setup = "release/CodiceVivo-Setup-$version.exe"
+          $portable = "release/CodiceVivo-Portable-$version.exe"
+          if (!(Test-Path $setup) -or !(Test-Path $portable)) { throw "Faltan los ejecutables de la versión" }
+          gh release create $tag $setup $portable --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title $tag --generate-notes
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo publicar la Release" }

@@ -1,6 +1,6 @@
 {
   "name": "codice-vivo",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Códice vivo — Biblia de estudio 100% local para Windows",
   "main": "electron/main.cjs",
   "scripts": {
